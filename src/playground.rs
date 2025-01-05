@@ -2,9 +2,15 @@ use crate::cell::{Direction, Point};
 use crate::worm::Worm;
 use rand::rngs::ThreadRng;
 use rand::thread_rng;
-use ratatui::prelude::{Color, Marker};
-use ratatui::widgets::canvas::{Canvas, Rectangle};
-use ratatui::widgets::{Block, Widget};
+use ratatui::{
+    layout::Rect,
+    prelude::Color,
+    symbols::Marker,
+    widgets::{
+        canvas::{Canvas, Rectangle},
+        {Block, Widget},
+    },
+};
 use std::default::Default;
 
 #[derive(Debug)]
@@ -12,17 +18,20 @@ pub struct Playground {
     rng: ThreadRng,
     worm: Worm,
     food: Point,
+    scale_x: f64,
 }
 
 impl Playground {
-    const PIXEL_FACTOR: f64 = 100.0;
-
     pub fn tick(&mut self) {
         if self.worm.eat(&self.food) {
             self.food = Point::at_random(&mut self.rng)
         }
 
-        self.worm.step();
+        if self.alive() {
+            self.worm.step();
+        } else {
+            panic!("You lose!")
+        }
     }
 
     pub fn alive(&self) -> bool {
@@ -45,44 +54,49 @@ impl Playground {
         self.worm.turn(&Direction::Up);
     }
 
-    fn get_x(p: &Point) -> f64 {
-        (p.x as f64 - (u8::MAX as f64) / 2.0) * Self::PIXEL_FACTOR
+    fn get_x(&self, p: &Point) -> f64 {
+        p.x as f64 * self.scale_x
     }
 
-    fn get_y(p: &Point) -> f64 {
-        (p.y as f64 - (u8::MAX as f64) / 2.0) * Self::PIXEL_FACTOR
+    fn get_y(&self, p: &Point) -> f64 {
+        p.y as f64 * self.scale_x
     }
 
-    pub fn canvas<'a>(&'a self) -> impl Widget + 'a {
+    pub fn canvas(&mut self, area: Rect) -> impl Widget + '_ {
         let head = self.worm.head();
-        let title = format!("Worm: {} ({:03}, {:03})", self.worm.size(), head.x, head.y);
+        let title = format!(
+            "Worm: size: {} [h: {:03}, {:03}]. Next Food: [{:03}, {:03}]",
+            self.worm.size(),
+            head.x,
+            head.y,
+            self.food.x,
+            self.food.y
+        );
+        self.scale_x = self.food.fit(area);
+        self.worm.points_mut().iter_mut().for_each(|p| {
+            p.fit(area);
+        });
+
         Canvas::default()
             .block(Block::bordered().title(title))
-            .marker(Marker::Braille)
-            .x_bounds([
-                Self::get_x(&(0u8, 0u8).into()),
-                Self::get_x(&(u8::MAX, u8::MAX).into()),
-            ])
-            .y_bounds([
-                Self::get_y(&(0u8, 0u8).into()),
-                Self::get_y(&(u8::MAX, u8::MAX).into()),
-            ])
-            .paint(|ctx| {
-                ctx.draw(&Self::rectangle(&self.food, Default::default()));
-
+            .marker(Marker::Block)
+            .x_bounds([0.0, area.width as f64])
+            .y_bounds([0.0, area.height as f64])
+            .paint(move |ctx| {
+                ctx.draw(&self.rectangle(&self.food, Default::default()));
                 self.worm
                     .points()
                     .iter()
-                    .for_each(|&p| ctx.draw(&Self::rectangle(p, Color::Red)));
+                    .for_each(|&p| ctx.draw(&self.rectangle(p, Color::Red)));
             })
     }
 
-    fn rectangle(p: &Point, color: Color) -> Rectangle {
+    fn rectangle(&self, p: &Point, color: Color) -> Rectangle {
         Rectangle {
-            x: Self::get_x(p),
-            y: Self::get_y(p),
-            width: Self::PIXEL_FACTOR,
-            height: Self::PIXEL_FACTOR,
+            x: self.get_x(p),
+            y: self.get_y(p),
+            width: 0.0,
+            height: 0.0,
             color,
         }
     }
@@ -93,6 +107,11 @@ impl Default for Playground {
         let mut rng = thread_rng();
         let worm = Worm::new(&mut rng);
         let food = Point::at_random(&mut rng);
-        Self { rng, worm, food }
+        Self {
+            rng,
+            worm,
+            food,
+            scale_x: 1.0,
+        }
     }
 }

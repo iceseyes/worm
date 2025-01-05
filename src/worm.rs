@@ -52,8 +52,12 @@ impl Worm {
         self.0.iter().map(|c| c.point()).collect()
     }
 
+    pub fn points_mut(&mut self) -> Vec<&mut Point> {
+        self.0.iter_mut().map(|c| c.point_mut()).collect()
+    }
+
     pub fn is_crashed(&self) -> bool {
-        self.0.iter().all_unique()
+        !self.0.iter().all_unique()
     }
 }
 

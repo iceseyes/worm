@@ -14,7 +14,7 @@ pub struct App {
 
 impl App {
     pub fn run(&mut self, terminal: &mut tui::Tui) -> errors::Result {
-        let tick_rate = Duration::from_millis(20);
+        let tick_rate = Duration::from_millis(50);
         let mut last_tick = Instant::now();
         while !self.exit {
             terminal.draw(|frame| self.render_frame(frame))?;
@@ -30,8 +30,9 @@ impl App {
         Ok(())
     }
 
-    fn render_frame(&self, frame: &mut Frame) {
-        frame.render_widget(self.playground.canvas(), frame.size());
+    fn render_frame(&mut self, frame: &mut Frame) {
+        let area = frame.area();
+        frame.render_widget(self.playground.canvas(area), area);
     }
 
     fn handle_events(&mut self) -> errors::Result {

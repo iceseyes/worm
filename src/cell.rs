@@ -1,4 +1,5 @@
 use rand::Rng;
+use ratatui::layout::Rect;
 use std::ops::Rem;
 
 #[derive(Debug, Default, PartialEq, Eq, Hash)]
@@ -13,10 +14,12 @@ impl Cell {
         Self(Point::at_random(rng), Direction::at_random(rng))
     }
 
+    #[cfg(test)]
     pub fn is_next_to(&self, other: &Self) -> bool {
         self.0.is_next_to(&other.0)
     }
 
+    #[cfg(test)]
     pub fn is_linked(&self, other: &Self) -> bool {
         self.is_next_to(other) && self.1 == other.1
     }
@@ -33,6 +36,10 @@ impl Cell {
 
     pub fn point(&self) -> &Point {
         &self.0
+    }
+
+    pub fn point_mut(&mut self) -> &mut Point {
+        &mut self.0
     }
 
     pub fn turn(&mut self, d: &Direction) {
@@ -75,6 +82,13 @@ pub struct Point {
 impl Point {
     pub fn new(x: u8, y: u8) -> Self {
         Self { x, y }
+    }
+
+    pub fn fit(&mut self, area: Rect) -> f64 {
+        let c = area.width as f64 / u8::MAX as f64;
+        let limit = area.height as f64 / c;
+        self.y = f64::trunc(self.y as f64 % limit) as u8;
+        c
     }
 
     pub fn at_random(rng: &mut (impl Rng + ?Sized)) -> Self {
